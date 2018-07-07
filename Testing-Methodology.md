@@ -19,6 +19,7 @@ To test for correctness, we design a test scenario, call `step()` multiple times
 * The vehicle's schedule is (node|type): (0|VehlOrig) (1|CustOrig) (2|CustOrig) (3|CustDest) (4|CustDest) (5|VehlDest).
 * Three vehicle speeds will be tested: 3, 11, and 12. These speeds are enough to test the following cases:
     * Moving past a stop
+    * Moving past multiple stops
     * Moving exactly to a stop
     * Moving past the vehicle's destination
     * Moving exact to the vehicle's destination

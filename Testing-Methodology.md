@@ -29,12 +29,12 @@ To test for correctness, we design a test scenario, call `step()` multiple times
 The expectations:
 (Legend: lvn is "last-visited node"; nnd is "next-node distance")
 
-| #step() | Speed=3                       | Speed=11                     | Speed=12                        |
-| ------- | ----------------------------  | ---------------------------- | ------------------------- |
-| 1       | lvn=1, nnd=1, Cust1(p)        | lvn=5, nnd=0, all custs done | Veh deact, all custs done |
-| 2       | lvn=3, nnd=2, Cust1(d), C2(p) | Veh deact                    | -                         |
-| 3       | lvn=4, nnd=2, all custs done  | -                            | -                         |
-| 4       | lvn=5, nnd=-1, Veh deact      | -                            | -                         |
+| #step() | Speed=3                       | Speed=11                  | Speed=12                        |
+| ------- | ----------------------------  | ------------------------- | ------------------------- |
+| 1       | lvn=1, nnd=1, Cust1(p)        | Veh deact, all custs done | Veh deact, all custs done |
+| 2       | lvn=3, nnd=2, Cust1(d), C2(p) | -                         | -                         |
+| 3       | lvn=4, nnd=2, all custs done  | -                         | -                         |
+| 4       | lvn=5, nnd=-1, Veh deact      | -                         | -                         |
 
 ## RSAlgorithm::commit()
 

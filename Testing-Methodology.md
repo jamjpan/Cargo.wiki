@@ -37,5 +37,38 @@ The expectations:
 | 4       | lvn=5, nnd=-1, Veh deact      | -                         | -                         |
 
 ## RSAlgorithm::commit()
+Function RSAlgorithm::commit(...) returns true if a commit succeeds, and false otherwise. The function also outputs the synced route, the synced schedule, and the synced next-node distance. The function is the only write interface to the internal sqlite3 database for updating vehicle schedules and routes after they have been created. The function checks several properties of a commit before writing to the database. The checks are to keep the state of the simulation consistent.
 
-# Other Tests
+The function takes the following parameters:
+```
+param1: std::vector<CustId>; the customers to add to vehicle
+param2: std::vector<CustId>; the customers to remove from vehicle
+param3: Vehicle; the vehicle to commit
+param4: std::vector<Wayp>; the new route to replace vehicle's current route
+param5: std::vector<Stop>; the new schedule to replace vehicle's current schedule
+param6: std::vector<Wayp>; container to store the synced route
+param7: std::vector<Stop>; container to store the synced schedule
+param8: DistInt; container to store the next-node distance
+```
+
+The function is expected to have the following behavior:
+* If the custs to add, custs to del, vehicle, new route, and new schedule are valid, then update the database with these values, output the synced route, schedule, and next-node distance, and return true.
+* If either of the above are false, then don't modify the database and return false.
+
+Here are the criteria for validity:
+* Each customer to add must
+    * not already be assigned
+    * not have a status of CustStatus::Arrived
+    * have an early time before the time of the commit
+    * have both stops present in the new route and new schedule
+    * have the dropoff time according to the new route be within late window
+* Each customer to delete must
+    * be assigned to the vehicle
+    * have a status of CustStatus::Waiting
+    * have both stops present in the current schedule
+    * have no stops present in the new schedule
+* The vehicle must have enough capacity > load + (custs_to_add - custs_to_del), and not have a status of VehlStatus::Arrived
+* The new route must be able to "sync". Sync means that the vehicle is able to accept the new route based on its current position. The new route and the vehicle can become out-of-sync due to match latency. For example, the new route computation begins when the vehicle is at `x`; when the computation finishes, the vehicle is at `y`; but new route still starts at `x`, and might be impossible for the vehicle to follow. But if the new route starts off `x y z..` and the vehicle is already at `y`, the new route is still possible. The synced route drops the `x` and returns `y z ..`.
+
+The test scenario follows:
+todo

@@ -100,5 +100,5 @@ Set vehicle speed = 2; after 1 step, vehicle is at 1 moving toward 2 with 2 unit
 
 #### Non-strict assign
 new schedule is 0, 1, 1, 2, 3, 3, 4, 5, causing re-route schedule to be 2, 2, 1, 3, 3, 4, 5
-Fail: re-route exceeds time window
-Pass: re-route passes time window
+* Fail: re-route exceeds time window
+* Pass: re-route passes time window

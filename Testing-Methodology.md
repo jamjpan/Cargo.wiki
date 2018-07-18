@@ -36,39 +36,69 @@ The expectations:
 | 3       | lvn=4, nnd=2, all custs done  | -                         | -                         |
 | 4       | lvn=5, nnd=-1, Veh deact      | -                         | -                         |
 
-## RSAlgorithm::commit()
-Function RSAlgorithm::commit(...) returns true if a commit succeeds, and false otherwise. The function also outputs the synced route, the synced schedule, and the synced next-node distance. The function is the only write interface to the internal sqlite3 database for updating vehicle schedules and routes after they have been created. The function checks several properties of a commit before writing to the database. The checks are to keep the state of the simulation consistent.
+## RSAlgorithm::assign()
 
-The function takes the following parameters:
-```
-param1: std::vector<CustId>; the customers to add to vehicle
-param2: std::vector<CustId>; the customers to remove from vehicle
-param3: Vehicle; the vehicle to commit
-param4: std::vector<Wayp>; the new route to replace vehicle's current route
-param5: std::vector<Stop>; the new schedule to replace vehicle's current schedule
-param6: std::vector<Wayp>; container to store the synced route
-param7: std::vector<Stop>; container to store the synced schedule
-param8: DistInt; container to store the next-node distance
-```
+Function assign() performs:
+* Assign customers to a vehicle
+* Remove previously assigned customers from a vehicle
+* Update vehicle's route and schedule based on assignment change
 
-The function is expected to have the following behavior:
-* If the custs to add, custs to del, vehicle, new route, and new schedule are valid, then update the database with these values, output the synced route, schedule, and next-node distance, and return true.
-* If either of the above are false, then don't modify the database and return false.
+Due to match latency, assign can be "strict" or non-strict. The concept of "prefix" determines the outcome of strict or non-strict assign. A route prefix is the sequence of waypoints already traveled by the vehicle.
+* In strict assign, if the prefix of the updated route does not match what the vehicle has actually traveled, then reject the commit.
+* In non-strict assign, if the prefix does not match, then re-route the vehicle using the updated vehicle information.
 
-Here are the criteria for validity:
-* Each customer to add must
-    * not already be assigned
-    * not have a status of CustStatus::Arrived
-    * have an early time before the time of the commit
-    * have both stops present in the new route and new schedule
-    * have the dropoff time according to the new route be within late window
-* Each customer to delete must
-    * be assigned to the vehicle
-    * have a status of CustStatus::Waiting
-    * have both stops present in the current schedule
-    * have no stops present in the new schedule
-* The vehicle must have enough capacity > load + (custs_to_add - custs_to_del), and not have a status of VehlStatus::Arrived
-* The new route must be able to "sync". Sync means that the vehicle is able to accept the new route based on its current position. The new route and the vehicle can become out-of-sync due to match latency. For example, the new route computation begins when the vehicle is at `x`; when the computation finishes, the vehicle is at `y`; but new route still starts at `x`, and might be impossible for the vehicle to follow. But if the new route starts off `x y z..` and the vehicle is already at `y`, the new route is still possible. The synced route drops the `x` and returns `y z ..`.
+Function assign() will try to synchronize the updated route (schedule) with the vehicle's current route (schedule). When assign() is called, there are four movement possibilities:
+1. Vehicle is at waypoint moving toward another waypoint
+2. Vehicle is at waypoint moving toward a stop
+3. Vehicle is at stop moving toward a waypoint
+4. Vehicle is at stop moving toward another stop
 
-The test scenario follows:
-todo
+The tests are based on these cases, using the same road network & vehicle speed as in the step() test.
+
+### Case 1: Waypoint ~> Waypoint
+After 1 step, vehicle is at 1 moving to 2 with 1 unit of distance remaining.
+
+#### Strict assign
+* Fail: new schedule is 0, 1, 3, 5 (fails because vehicle has already passed 1)
+* Pass: new schedule is 0, 2, 4, 5 (synced schedule is 2, 2, 4, 5)
+
+#### Non-strict assign
+new schedule is 0, 1, 3, 5, causing re-route schedule to be 2, 2, 1, 3, 5
+* Fail: re-route route exceeds time window constraint
+* Pass: re-route route passes time window constraint
+
+### Case 2: Waypoint ~> Stop
+After 0 steps, vehicle is at 0 moving to 1 with 2 unit of distance remaining, following schedule 1, 1, 3, 5
+
+#### Strict assign
+* Fail: new schedule is 0, 0, 1, 2, 3, 5 (fails because vehicle has already passed 0)
+* Pass: new schedule is 0, 1, 2, 3, 4, 5 (synced schedule is 1, 1, 2, 3, 4, 5)
+
+#### Non-strict assign
+new schedule is 0, 0, 1, 2, 3, 5, causing re-route schedule to be 1, 1, 0, 2, 3, 5
+Fail: re-route exceeds time window
+Pass: re-route passes time window
+
+### Case 3: Stop ~> Waypoint
+After 2 steps, vehicle is at 3 moving toward 4 with 2 unit of distance remaining, following schedule 4, 5
+
+#### Strict assign
+* Fail: new schedule is 0, 1, 2, 3, 4, 5 (vehicle has already passed 2)
+* Pass: new schedule is 0, 1, 3, 4, 5 (synced schedule is 4, 4, 5, 5)
+
+#### Non-strict assign
+new schedule is 0, 1, 2, 3, 4, 5, causing re-route schedule to be 4, 2, 4, 5, 5
+Fail: re-route exceeds time window
+Pass: re-route passes time window
+
+### Case 4: Stop ~> Stop
+Set vehicle speed = 2; after 1 step, vehicle is at 1 moving toward 2 with 2 unit of distance remaining, following schedule 2, 2, 3, 4, 5
+
+#### Strict assign
+* Fail: new schedule is 0, 1, 1, 2, 3, 3, 4, 5 (vehicle already passed 1)
+* Pass: new schedule is 0, 1, 2, 2, 3, 4, 4, 5 (synced schedule is 2, 2, 2, 3, 4, 4, 5)
+
+#### Non-strict assign
+new schedule is 0, 1, 1, 2, 3, 3, 4, 5, causing re-route schedule to be 2, 2, 1, 3, 3, 4, 5
+Fail: re-route exceeds time window
+Pass: re-route passes time window
